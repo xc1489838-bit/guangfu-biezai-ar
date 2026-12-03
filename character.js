@@ -84,6 +84,7 @@ export function createCharacter() {
   root.add(figure);
 
   const { card, sparks } = makeBlessing(figure);
+  const handOrigin = new THREE.Vector3();
   const chest = new THREE.Vector3(0, 0.45, 0.50);
   let rig;
   const ready = new GLTFLoader().loadAsync(characterURL.href).then(({ scene }) => {
@@ -95,6 +96,15 @@ export function createCharacter() {
       eyes: [bindPart(scene, 'eyeLeft'), bindPart(scene, 'eyeRight')],
     };
 
+    for (const name of ['armLeft', 'armRight']) {
+      const part = rig[name];
+      const arm = part.object;
+      arm.userData.highFiveHand = name;
+      arm.geometry.computeBoundingBox();
+      const bounds = arm.geometry.boundingBox;
+      part.tip = bounds.getCenter(new THREE.Vector3());
+      part.tip.x = arm.position.x < 0 ? bounds.min.x : bounds.max.x;
+    }
     const mouth = scene.getObjectByName('mouth');
     if (mouth) {
       const mouthBounds = new THREE.Box3().setFromObject(mouth);
@@ -104,25 +114,29 @@ export function createCharacter() {
     animate(0);
   });
 
-  function animate(time, action = 'idle', elapsed = 0) {
+  function animate(time, action = 'idle', elapsed = 0, hand = 'armRight') {
     if (!rig) return;
     const wave = action === 'wave' ? pulse(elapsed, 2.3) : 0;
     const dance = action === 'dance' ? pulse(elapsed, 3.5) : 0;
     const bless = action === 'bless' ? pulse(elapsed, 4.2) : 0;
+    const highFive = action === 'highfive'
+      ? THREE.MathUtils.smoothstep(elapsed, 0, 0.22) * (1 - THREE.MathUtils.smoothstep(elapsed, 0.58, 1.22)) : 0;
+    const leftFive = hand === 'armLeft' ? highFive : 0;
+    const rightFive = hand === 'armRight' ? highFive : 0;
     const beat = elapsed * TAU * 1.8;
     const sway = Math.sin(beat) * dance;
     const bounce = Math.pow(Math.abs(Math.sin(beat)), 0.85) * dance;
     const breath = Math.sin(time * 2.35);
     const bow = Math.sin(elapsed * Math.PI * 1.35) ** 4 * bless;
 
-    figure.position.set(sway * 0.105, Math.max(0, breath) * 0.022 + bounce * 0.16, 0);
-    figure.rotation.set(0.14 * bow, breath * 0.045 + sway * 0.30, breath * 0.016 - sway * 0.14);
+    figure.position.set(sway * 0.105, Math.max(0, breath) * 0.022 + bounce * 0.16 + highFive * 0.045, 0);
+    figure.rotation.set(0.14 * bow - highFive * 0.10, breath * 0.045 + sway * 0.30, breath * 0.016 - sway * 0.14);
 
-    pose(rig.armLeft, bless * -0.91, bless * 0.19,
-      -0.05 - breath * 0.07 - wave * 0.12 - dance * 0.53 + sway * 0.48 + bless * 0.82);
-    pose(rig.armRight, bless * -0.91, bless * -0.19,
+    pose(rig.armLeft, bless * -0.91 - leftFive * 0.8, bless * 0.19 + leftFive * 0.33,
+      -0.05 - breath * 0.07 - wave * 0.12 - dance * 0.53 + sway * 0.48 + bless * 0.82 - leftFive * 1.62);
+    pose(rig.armRight, bless * -0.91 - rightFive * 0.8, bless * -0.19 - rightFive * 0.33,
       0.05 + breath * 0.07 + wave * (1.74 + Math.sin(elapsed * 12.8) * 0.33) +
-      dance * 0.53 + sway * 0.48 - bless * 0.82);
+      dance * 0.53 + sway * 0.48 - bless * 0.82 + rightFive * 1.62);
     pose(rig.legLeft, sway * -0.34, 0, sway * -0.21);
     pose(rig.legRight, sway * 0.34, 0, sway * -0.21);
 
@@ -137,13 +151,23 @@ export function createCharacter() {
     card.rotation.y = Math.sin(elapsed * 3.4) * bless * 0.15;
     card.rotation.z = Math.sin(elapsed * 5) * bless * 0.075;
 
+    const burst = action === 'highfive'
+      ? THREE.MathUtils.smoothstep(elapsed, 0.20, 0.32) * (1 - THREE.MathUtils.smoothstep(elapsed, 0.56, 1.05)) : 0;
+    if (burst > 0.015) {
+      const arm = rig[hand];
+      handOrigin.copy(arm.tip);
+      arm.object.localToWorld(handOrigin);
+      figure.worldToLocal(handOrigin);
+    }
+    const origin = card.visible ? chest : handOrigin;
+    const sparkle = card.visible ? bless : burst;
     sparks.forEach((spark, index) => {
       const angle = index / sparks.length * TAU + elapsed * 1.04;
-      const radius = 0.35 + 0.04 * Math.sin(elapsed * 4 + index);
-      spark.visible = card.visible;
-      spark.position.set(Math.cos(angle) * radius, chest.y + Math.sin(angle) * radius * 0.62, chest.z + 0.07);
+      const radius = card.visible ? 0.35 + 0.04 * Math.sin(elapsed * 4 + index) : 0.07 + Math.max(0, elapsed - 0.22) * 0.33;
+      spark.visible = sparkle > 0.015;
+      spark.position.set(origin.x + Math.cos(angle) * radius, origin.y + Math.sin(angle) * radius * 0.62, origin.z + 0.12);
       spark.rotation.set(elapsed * 2, elapsed + index, angle);
-      spark.scale.setScalar(bless * (0.023 + Math.sin(elapsed * 6 + index) * 0.008));
+      spark.scale.setScalar(sparkle * (0.023 + Math.sin(elapsed * 6 + index) * 0.008));
     });
   }
 

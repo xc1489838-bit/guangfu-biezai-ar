@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { createCharacter } from './character.js';
+import { createCharacter } from './character.js?v=play3';
 
 const stage = document.querySelector('#stage');
 const startButton = document.querySelector('#start-ar');
@@ -8,13 +8,19 @@ const exitButton = document.querySelector('#exit-mode');
 const status = document.querySelector('#status');
 const blessing = document.querySelector('#blessing');
 const actionButtons = [...document.querySelectorAll('[data-action]')];
+const captureButton = document.querySelector('#capture-ar');
+const photoSheet = document.querySelector('#photo-sheet');
+const photoImage = document.querySelector('#photo-image');
+const photoSave = document.querySelector('#photo-save');
+const photoClose = document.querySelector('#photo-close');
 
 const actions = {
   wave: { duration: 2.3, label: '鳖仔仔在跟你打招呼' },
   dance: { duration: 3.5, label: '鳖仔仔跳起舞了' },
   bless: { duration: 4.2, label: '鳖仔仔送来一份祝福' },
+  highfive: { duration: 1.26, label: '好掂！击个掌' },
 };
-const names = Object.keys(actions);
+const names = ['wave', 'dance', 'bless'];
 const blessings = ['顺顺利利，掂过碌蔗！', '日日开心，万事都掂！', '好事成双，福气满满！'];
 const targetURL = new URL('./assets/target.mind', import.meta.url);
 const fallbackTargetURL = new URL('./assets/target.png', import.meta.url);
@@ -24,6 +30,8 @@ let tracking = 'searching';
 let nextAction = 0;
 let nextBlessing = 0;
 let currentAction = 'idle';
+let currentHand = 'armRight';
+let photoURL;
 let actionStart = 0;
 let statusTimer;
 let session;
@@ -135,6 +143,7 @@ function setTracking(value) {
   document.body.dataset.tracking = value;
   marker.visible = mode === 'ar' && value === 'found';
   if (mode === 'ar' && !marker.visible) clearGesture();
+  captureButton.disabled = !marker.visible;
   for (const button of actionButtons) button.disabled = mode === 'ar' && !marker.visible;
 }
 
@@ -146,6 +155,7 @@ function resetAction() {
 }
 
 function updateMode(nextMode) {
+  closePhoto(false);
   mode = nextMode;
   document.body.dataset.mode = mode;
   document.body.dataset.state = 'ready';
@@ -162,12 +172,13 @@ function updateMode(nextMode) {
   resize();
 }
 
-function animateAction(name) {
+function animateAction(name, hand = 'armRight') {
   if (!actions[name] || mode === 'home' || (mode === 'ar' && tracking !== 'found')) return;
   resetAction();
   currentAction = name;
+  currentHand = hand;
   actionStart = seconds();
-  nextAction = (names.indexOf(name) + 1) % names.length;
+  if (name !== 'highfive') nextAction = (names.indexOf(name) + 1) % names.length;
   actionButtons.find(button => button.dataset.action === name)?.setAttribute('aria-pressed', 'true');
   setStatus(actions[name].label, true);
   if (name === 'bless') {
@@ -218,7 +229,7 @@ function render(now) {
   const time = (now - startedAt) / 1000;
   const elapsed = time - actionStart;
   if (currentAction !== 'idle' && elapsed >= actions[currentAction].duration) resetAction();
-  character.animate(motionPreference.matches && currentAction === 'idle' ? 0 : time, currentAction, elapsed);
+  character.animate(motionPreference.matches && currentAction === 'idle' ? 0 : time, currentAction, elapsed, currentHand);
   if (mode === 'ar') {
     if (marker.visible) {
       marker.position.lerp(posePosition, 1 - Math.exp(-15 * dt));
@@ -411,16 +422,72 @@ function pickCharacter(event) {
     -((event.clientY - bounds.top) / bounds.height) * 2 + 1,
   );
   ray.setFromCamera(cursor, mode === 'ar' ? arCamera : previewCamera);
-  return ray.intersectObject(character.root, true).some(hit => {
+  for (const hit of ray.intersectObject(character.root, true)) {
     let object = hit.object;
-    while (object && object !== character.root) {
-      if (!object.visible) return false;
+    let hand;
+    while (object && object !== character.root && object.visible) {
+      hand ||= object.userData.highFiveHand;
       object = object.parent;
     }
-    return true;
-  });
+    if (object === character.root) return { hand };
+  }
+  return null;
 }
 
+function closePhoto(restoreFocus = true) {
+  if (!photoSheet.hasAttribute('open')) return;
+  if (typeof photoSheet.close === 'function') photoSheet.close();
+  else photoSheet.removeAttribute('open');
+  clearPhoto();
+  if (restoreFocus && !captureButton.disabled) captureButton.focus();
+}
+
+function clearPhoto() {
+  if (photoURL) URL.revokeObjectURL(photoURL);
+  photoURL = undefined;
+  photoImage.removeAttribute('src');
+  photoSave.removeAttribute('href');
+}
+
+async function captureAR() {
+  const active = session;
+  const video = active?.video;
+  if (!marker.visible || !video?.videoWidth || captureButton.disabled || photoSheet.hasAttribute('open')) return;
+  captureButton.disabled = true;
+  try {
+    const { clientWidth: width, clientHeight: height } = stage;
+    const output = document.createElement('canvas');
+    const scale = Math.min(window.devicePixelRatio || 1, 1600 / Math.max(width, height));
+    output.width = Math.round(width * scale);
+    output.height = Math.round(height * scale);
+    const ctx = output.getContext('2d');
+    const cover = Math.max(output.width / video.videoWidth, output.height / video.videoHeight);
+    const frameWidth = video.videoWidth * cover;
+    const frameHeight = video.videoHeight * cover;
+    ctx.drawImage(video, (output.width - frameWidth) / 2, (output.height - frameHeight) / 2, frameWidth, frameHeight);
+    renderer.render(arScene, arCamera);
+    ctx.drawImage(renderer.domElement, 0, 0, output.width, output.height);
+    const blob = await new Promise(resolve => output.toBlob(resolve, 'image/jpeg', 0.91));
+    if (active !== session) return;
+    if (!blob) throw new Error('Photo encoding failed');
+    photoURL = URL.createObjectURL(blob);
+    photoImage.src = photoURL;
+    photoSave.href = photoURL;
+    photoSave.download = '鳖仔仔-AR合影.jpg';
+    if (typeof photoSheet.showModal === 'function') photoSheet.showModal();
+    else photoSheet.setAttribute('open', '');
+  } catch (error) {
+    clearPhoto();
+    if (active === session) setStatus('合影暂未生成，点「合影」再试一次。', true);
+    console.error('AR photo failed', error);
+  } finally {
+    captureButton.disabled = !marker.visible;
+  }
+}
+
+captureButton.addEventListener('click', captureAR);
+photoClose.addEventListener('click', () => closePhoto());
+photoSheet.addEventListener('close', () => { if (!photoSheet.hasAttribute('open')) clearPhoto(); });
 startButton.addEventListener('click', startAR);
 previewButton.addEventListener('click', () => {
   if (!renderer) return;
@@ -489,9 +556,11 @@ function finishPointer(event, cancelled = false) {
   }
   const tap = !cancelled && !gesture.moved;
   gesture = undefined;
-  if (!tap || !pickCharacter(event)) return;
+  const hit = tap && pickCharacter(event);
+  if (!hit) return;
   if (mode === 'home') updateMode('preview');
-  animateAction(names[nextAction]);
+  if (hit.hand) animateAction('highfive', hit.hand);
+  else animateAction(names[nextAction]);
 }
 
 stage.addEventListener('pointerup', event => finishPointer(event));
@@ -504,7 +573,11 @@ stage.addEventListener('wheel', event => {
   setZoom(goal.zoom * Math.exp(-delta * 0.001));
 }, { passive: false });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && mode !== 'home') closeMode();
+  if (event.key !== 'Escape') return;
+  if (photoSheet.hasAttribute('open')) {
+    event.preventDefault();
+    closePhoto();
+  } else if (mode !== 'home') closeMode();
 });
 window.addEventListener('pagehide', closeMode);
 

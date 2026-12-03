@@ -7,7 +7,7 @@
   <meta name="description" content="扫一扫广府阿掂徽章，和立体鳖仔仔挥手、跳舞、接祝福。">
   <title>鳖仔仔 · 广府阿掂 AR</title>
   <link rel="icon" href="./assets/target-reference.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=play3">
 </head>
 <body data-mode="home" data-tracking="searching" data-state="loading">
   <header class="site-header">
@@ -40,6 +40,7 @@
       <div id="stage"></div>
       <span class="scene-tag"><span aria-hidden="true"></span><span class="scene-preview-label">立体场景</span><span class="scene-ar-label">徽章 AR</span></span>
       <button type="button" id="exit-mode" class="button exit-mode" aria-label="返回首页"><span aria-hidden="true">‹</span> 返回</button>
+      <button type="button" id="capture-ar" class="button capture-ar" disabled>合影</button>
       <div id="scan-overlay" class="scan-overlay" aria-hidden="true">
         <div class="scan-frame"><i></i><i></i><i></i><i></i><span></span></div>
       </div>
@@ -49,10 +50,19 @@
         <button type="button" data-action="wave"><span aria-hidden="true">👋</span>挥手</button>
         <button type="button" data-action="dance"><span aria-hidden="true">♫</span>跳舞</button>
         <button type="button" data-action="bless"><span aria-hidden="true">✦</span>送祝福</button>
+        <button type="button" data-action="highfive"><span aria-hidden="true">✋</span>击掌</button>
       </div>
     </section>
     <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
   </main>
-  <script type="module" src="./main.js?v=ios2" onerror="document.getElementById('status').textContent='扫描组件加载失败，请刷新页面，或从 Safari 重新打开。'"></script>
+  <dialog id="photo-sheet" class="photo-sheet" aria-labelledby="photo-title">
+    <h2 id="photo-title">鳖仔仔合影</h2>
+    <img id="photo-image" alt="当前的鳖仔仔 AR 合影">
+    <div class="photo-actions">
+      <button type="button" class="button button-secondary" id="photo-close">返回 AR</button>
+      <a class="button button-primary" id="photo-save">保存照片</a>
+    </div>
+  </dialog>
+  <script type="module" src="./main.js?v=play3" onerror="document.getElementById('status').textContent='扫描组件加载失败，请刷新页面，或从 Safari 重新打开。'"></script>
 </body>
 </html>
