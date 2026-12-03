@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f1e8">
+  <meta name="description" content="扫一扫广府阿掂徽章，和立体鳖仔仔挥手、跳舞、接祝福。">
+  <title>鳖仔仔 · 广府阿掂 AR</title>
+  <link rel="icon" href="./assets/target-reference.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-mode="home" data-tracking="searching" data-state="loading">
+  <header class="site-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div>
+        <span class="brand-name">广府阿掂</span>
+        <span class="brand-english" lang="en">GUANGFU ADIAN</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-layout">
+    <section class="intro" aria-labelledby="title">
+      <p class="eyebrow"><span aria-hidden="true"></span> 徽章 AR 体验</p>
+      <h1 id="title">鳖仔仔<span class="title-sparkle" aria-hidden="true">✦</span></h1>
+      <p class="intro-text">扫一扫实物徽章，鳖仔仔就会从岭南山水里跳出来。点它挥手、跳舞、送祝福。</p>
+      <div class="launch-actions">
+        <button type="button" id="start-ar" class="button button-primary" aria-describedby="target-instructions"><span class="scan-icon" aria-hidden="true"></span> 扫实物徽章</button>
+        <button type="button" id="preview" class="button button-secondary"><span class="diamond-icon" aria-hidden="true"></span> 预览 3D</button>
+      </div>
+      <div class="target-hint">
+        <img src="./assets/target-reference.jpg" alt="广府阿掂徽章卡">
+        <div><strong>徽章识别图案</strong><span id="target-instructions">用手机后置摄像头对准徽章卡正面。</span></div>
+      </div>
+      <noscript><p>请启用 JavaScript 后重新打开页面。</p></noscript>
+    </section>
+
+    <section class="stage-shell" aria-label="鳖仔仔立体场景">
+      <div id="stage"></div>
+      <span class="scene-tag"><span aria-hidden="true"></span><span class="scene-preview-label">立体场景</span><span class="scene-ar-label">徽章 AR</span></span>
+      <button type="button" id="exit-mode" class="button exit-mode" aria-label="返回首页"><span aria-hidden="true">‹</span> 返回</button>
+      <div id="scan-overlay" class="scan-overlay" aria-hidden="true">
+        <div class="scan-frame"><i></i><i></i><i></i><i></i><span></span></div>
+      </div>
+      <div id="blessing" class="blessing" role="status" hidden></div>
+      <p class="stage-caption">点一点鳖仔仔</p>
+      <div id="actions" class="gesture-bar" aria-label="鳖仔仔动作">
+        <button type="button" data-action="wave"><span aria-hidden="true">👋</span>挥手</button>
+        <button type="button" data-action="dance"><span aria-hidden="true">♫</span>跳舞</button>
+        <button type="button" data-action="bless"><span aria-hidden="true">✦</span>送祝福</button>
+      </div>
+    </section>
+    <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+  <script type="module" src="./main.js?v=ios2" onerror="document.getElementById('status').textContent='扫描组件加载失败，请刷新页面，或从 Safari 重新打开。'"></script>
+</body>
+</html>

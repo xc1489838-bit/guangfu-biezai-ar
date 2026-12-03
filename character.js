@@ -1,0 +1,151 @@
+import * as THREE from './vendor/three.module.js';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+
+const TAU = Math.PI * 2;
+const characterURL = new URL('./assets/character.glb', import.meta.url);
+
+function makeBlessing(figure) {
+  const card = new THREE.Group();
+  card.visible = false;
+  figure.add(card);
+
+  const paper = new THREE.Shape();
+  paper.moveTo(-0.195, -0.153);
+  paper.lineTo(0.195, -0.153);
+  paper.lineTo(0.195, 0.153);
+  paper.lineTo(-0.195, 0.153);
+  paper.closePath();
+  const backing = new THREE.Mesh(new THREE.ExtrudeGeometry(paper, {
+    depth: 0.022,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.012,
+    bevelSegments: 3,
+  }), new THREE.MeshStandardMaterial({ color: 0xb67b3c, roughness: 0.42, metalness: 0.22 }));
+  card.add(backing);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 408;
+  const ink = canvas.getContext('2d');
+  const glaze = ink.createLinearGradient(0, 0, 512, 408);
+  glaze.addColorStop(0, '#bb4d37');
+  glaze.addColorStop(1, '#8c2c21');
+  ink.fillStyle = glaze;
+  ink.fillRect(0, 0, 512, 408);
+  ink.strokeStyle = '#e4b86d';
+  ink.lineWidth = 4;
+  ink.strokeRect(14, 14, 484, 380);
+  ink.lineWidth = 1.5;
+  ink.strokeRect(23, 23, 466, 362);
+  ink.fillStyle = '#ffe09a';
+  ink.textAlign = 'center';
+  ink.textBaseline = 'middle';
+  ink.font = 'bold 286px KaiTi, STKaiti, "Songti SC", "Microsoft YaHei", serif';
+  ink.fillText('福', 256, 220);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.390, 0.306),
+    new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
+  face.position.z = 0.034;
+  card.add(face);
+
+  const sparkGeometry = new THREE.OctahedronGeometry(1);
+  const sparkMaterial = new THREE.MeshBasicMaterial({ color: 0xf6cc76 });
+  const sparks = Array.from({ length: 7 }, () => {
+    const spark = new THREE.Mesh(sparkGeometry, sparkMaterial);
+    spark.visible = false;
+    figure.add(spark);
+    return spark;
+  });
+  return { card, sparks };
+}
+
+function pulse(elapsed, duration) {
+  return THREE.MathUtils.smoothstep(elapsed, 0, 0.28) *
+    (1 - THREE.MathUtils.smoothstep(elapsed, duration - 0.46, duration));
+}
+
+function bindPart(scene, name) {
+  const object = scene.getObjectByName(name);
+  if (!object) throw new Error('鳖崽崽模型缺少部件 ' + name);
+  return { object, rest: object.rotation.clone(), scale: object.scale.clone() };
+}
+
+function pose(part, x, y, z) {
+  part.object.rotation.set(part.rest.x + x, part.rest.y + y, part.rest.z + z, part.rest.order);
+}
+
+export function createCharacter() {
+  const root = new THREE.Group();
+  root.name = '鳖崽崽';
+  const figure = new THREE.Group();
+  root.add(figure);
+
+  const { card, sparks } = makeBlessing(figure);
+  const chest = new THREE.Vector3(0, 0.45, 0.50);
+  let rig;
+  const ready = new GLTFLoader().loadAsync(characterURL.href).then(({ scene }) => {
+    rig = {
+      armLeft: bindPart(scene, 'armLeft'),
+      armRight: bindPart(scene, 'armRight'),
+      legLeft: bindPart(scene, 'legLeft'),
+      legRight: bindPart(scene, 'legRight'),
+      eyes: [bindPart(scene, 'eyeLeft'), bindPart(scene, 'eyeRight')],
+    };
+
+    const mouth = scene.getObjectByName('mouth');
+    if (mouth) {
+      const mouthBounds = new THREE.Box3().setFromObject(mouth);
+      chest.set(0, Math.max(0.31, mouthBounds.min.y - 0.23), mouthBounds.max.z + 0.18);
+    }
+    figure.add(scene);
+    animate(0);
+  });
+
+  function animate(time, action = 'idle', elapsed = 0) {
+    if (!rig) return;
+    const wave = action === 'wave' ? pulse(elapsed, 2.3) : 0;
+    const dance = action === 'dance' ? pulse(elapsed, 3.5) : 0;
+    const bless = action === 'bless' ? pulse(elapsed, 4.2) : 0;
+    const beat = elapsed * TAU * 1.8;
+    const sway = Math.sin(beat) * dance;
+    const bounce = Math.pow(Math.abs(Math.sin(beat)), 0.85) * dance;
+    const breath = Math.sin(time * 2.35);
+    const bow = Math.sin(elapsed * Math.PI * 1.35) ** 4 * bless;
+
+    figure.position.set(sway * 0.105, Math.max(0, breath) * 0.022 + bounce * 0.16, 0);
+    figure.rotation.set(0.14 * bow, breath * 0.045 + sway * 0.30, breath * 0.016 - sway * 0.14);
+
+    pose(rig.armLeft, bless * -0.91, bless * 0.19,
+      -0.05 - breath * 0.07 - wave * 0.12 - dance * 0.53 + sway * 0.48 + bless * 0.82);
+    pose(rig.armRight, bless * -0.91, bless * -0.19,
+      0.05 + breath * 0.07 + wave * (1.74 + Math.sin(elapsed * 12.8) * 0.33) +
+      dance * 0.53 + sway * 0.48 - bless * 0.82);
+    pose(rig.legLeft, sway * -0.34, 0, sway * -0.21);
+    pose(rig.legRight, sway * 0.34, 0, sway * -0.21);
+
+    const blinkPhase = (time + 0.94) % 4.15;
+    const blink = blinkPhase < 0.16 ? Math.sin(blinkPhase / 0.16 * Math.PI) : 0;
+    for (const eye of rig.eyes) eye.object.scale.y = eye.scale.y * (1 - 0.87 * blink);
+
+    card.visible = bless > 0.015;
+    card.scale.setScalar(Math.max(bless, 0.001));
+    card.position.copy(chest);
+    card.position.y += Math.sin(elapsed * 5) * bless * 0.018;
+    card.rotation.y = Math.sin(elapsed * 3.4) * bless * 0.15;
+    card.rotation.z = Math.sin(elapsed * 5) * bless * 0.075;
+
+    sparks.forEach((spark, index) => {
+      const angle = index / sparks.length * TAU + elapsed * 1.04;
+      const radius = 0.35 + 0.04 * Math.sin(elapsed * 4 + index);
+      spark.visible = card.visible;
+      spark.position.set(Math.cos(angle) * radius, chest.y + Math.sin(angle) * radius * 0.62, chest.z + 0.07);
+      spark.rotation.set(elapsed * 2, elapsed + index, angle);
+      spark.scale.setScalar(bless * (0.023 + Math.sin(elapsed * 6 + index) * 0.008));
+    });
+  }
+
+  return { root, animate, ready };
+}
