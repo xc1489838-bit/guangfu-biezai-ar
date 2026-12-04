@@ -173,6 +173,10 @@ body[data-mode="preview"] .gesture-bar, body[data-mode="ar"][data-tracking="foun
   backdrop-filter: blur(12px);
 }
 .gesture-bar button { display: flex; white-space: nowrap; align-items: center; justify-content: center; gap: 5px; min-height: 46px; padding: 0 13px; border: 0; border-radius: 11px; color: var(--ink); background: transparent; white-space: nowrap; font-size: 14px; font-weight: 750; }
+.target-samples { display: flex; flex: 0 0 auto; gap: 5px; }
+.gesture-bar button[data-action="cheer"] { display: none; }
+body[data-target="poster"] .gesture-bar button[data-action="cheer"] { display: flex; }
+body[data-target="poster"] .gesture-bar button[data-action="highfive"] { display: none; }
 .gesture-bar button:hover, .gesture-bar button[aria-pressed="true"], .gesture-bar button[data-active="true"] { background: #dceadf; }
 .gesture-bar button > span { min-width: 15px; color: #a95c1b; font-size: 17px; line-height: 1; }
 

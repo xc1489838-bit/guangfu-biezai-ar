@@ -3,6 +3,19 @@ import { GLTFLoader } from './vendor/GLTFLoader.js';
 
 const TAU = Math.PI * 2;
 const characterURL = new URL('./assets/character.glb', import.meta.url);
+const crownURL = new URL('./assets/crown.glb', import.meta.url);
+const trophyURL = new URL('./assets/trophy.glb', import.meta.url);
+
+function sizeProp(scene, length, axis) {
+  const bounds = new THREE.Box3().setFromObject(scene);
+  const center = bounds.getCenter(new THREE.Vector3());
+  center.y = bounds.min.y;
+  const group = new THREE.Group();
+  group.add(scene);
+  scene.position.sub(center);
+  group.scale.setScalar(length / bounds.getSize(new THREE.Vector3())[axis]);
+  return group;
+}
 
 function makeBlessing(figure) {
   const card = new THREE.Group();
@@ -85,6 +98,9 @@ export function createCharacter() {
 
   const { card, sparks } = makeBlessing(figure);
   const handOrigin = new THREE.Vector3();
+  const trophyOrigin = new THREE.Vector3();
+  let awards;
+  let awardPromise;
   const chest = new THREE.Vector3(0, 0.45, 0.50);
   let rig;
   const ready = new GLTFLoader().loadAsync(characterURL.href).then(({ scene }) => {
@@ -114,7 +130,27 @@ export function createCharacter() {
     animate(0);
   });
 
-  function animate(time, action = 'idle', elapsed = 0, hand = 'armRight') {
+  function loadAward() {
+    if (awardPromise) return awardPromise;
+    const loader = new GLTFLoader();
+    awardPromise = Promise.all([loader.loadAsync(crownURL.href), loader.loadAsync(trophyURL.href)])
+      .then(([crownData, trophyData]) => {
+        const crown = sizeProp(crownData.scene, 0.48, 'x');
+        const trophy = sizeProp(trophyData.scene, 0.62, 'y');
+        trophy.userData.awardTrophy = true;
+        crown.visible = false;
+        trophy.visible = false;
+        figure.add(crown, trophy);
+        awards = { crown, trophy };
+      })
+      .catch(error => {
+        awardPromise = undefined;
+        throw error;
+      });
+    return awardPromise;
+  }
+
+  function animate(time, action = 'idle', elapsed = 0, hand = 'armRight', awardAge = null) {
     if (!rig) return;
     const wave = action === 'wave' ? pulse(elapsed, 2.3) : 0;
     const dance = action === 'dance' ? pulse(elapsed, 3.5) : 0;
@@ -123,17 +159,23 @@ export function createCharacter() {
       ? THREE.MathUtils.smoothstep(elapsed, 0, 0.22) * (1 - THREE.MathUtils.smoothstep(elapsed, 0.58, 1.22)) : 0;
     const leftFive = hand === 'armLeft' ? highFive : 0;
     const rightFive = hand === 'armRight' ? highFive : 0;
+    const award = !!awards && awardAge !== null;
+    const celebration = award && action === 'cheer' ? pulse(elapsed, 2.1) : 0;
+    const gather = award ? THREE.MathUtils.smoothstep(awardAge, 0.96, 1.70) : 0;
+    const lift = gather * (1.82 + celebration * 0.44);
+    const entranceHop = award && awardAge < 0.72 ? Math.sin(Math.PI * awardAge / 0.72) * 0.14 : 0;
     const beat = elapsed * TAU * 1.8;
     const sway = Math.sin(beat) * dance;
     const bounce = Math.pow(Math.abs(Math.sin(beat)), 0.85) * dance;
     const breath = Math.sin(time * 2.35);
     const bow = Math.sin(elapsed * Math.PI * 1.35) ** 4 * bless;
 
-    figure.position.set(sway * 0.105, Math.max(0, breath) * 0.022 + bounce * 0.16 + highFive * 0.045, 0);
+    figure.position.set(sway * 0.105, Math.max(0, breath) * 0.022 + bounce * 0.16 + highFive * 0.045 + entranceHop + celebration * 0.07, 0);
     figure.rotation.set(0.14 * bow - highFive * 0.10, breath * 0.045 + sway * 0.30, breath * 0.016 - sway * 0.14);
 
-    pose(rig.armLeft, bless * -0.91 - leftFive * 0.8, bless * 0.19 + leftFive * 0.33,
-      -0.05 - breath * 0.07 - wave * 0.12 - dance * 0.53 + sway * 0.48 + bless * 0.82 - leftFive * 1.62);
+    pose(rig.armLeft, THREE.MathUtils.lerp(bless * -0.91 - leftFive * 0.8, -0.48, gather),
+      THREE.MathUtils.lerp(bless * 0.19 + leftFive * 0.33, 0.12, gather),
+      (-0.05 - breath * 0.07 - wave * 0.12 - dance * 0.53 + sway * 0.48 + bless * 0.82 - leftFive * 1.62) * (1 - gather) - lift);
     pose(rig.armRight, bless * -0.91 - rightFive * 0.8, bless * -0.19 - rightFive * 0.33,
       0.05 + breath * 0.07 + wave * (1.74 + Math.sin(elapsed * 12.8) * 0.33) +
       dance * 0.53 + sway * 0.48 - bless * 0.82 + rightFive * 1.62);
@@ -151,6 +193,23 @@ export function createCharacter() {
     card.rotation.y = Math.sin(elapsed * 3.4) * bless * 0.15;
     card.rotation.z = Math.sin(elapsed * 5) * bless * 0.075;
 
+    if (awards) {
+      const { crown, trophy } = awards;
+      crown.visible = award && awardAge > 0.20;
+      trophy.visible = award && awardAge > 0.88;
+      if (award) {
+        const settle = THREE.MathUtils.smoothstep(awardAge, 0.25, 0.96);
+        crown.position.set(-0.07, 1.655 + (1 - settle) * 0.56, 0.10);
+        crown.rotation.set(0.035, (1 - settle) * 1.9, (1 - settle) * 0.13);
+        trophyOrigin.copy(rig.armLeft.tip);
+        rig.armLeft.object.localToWorld(trophyOrigin);
+        figure.worldToLocal(trophyOrigin);
+        trophy.position.set(trophyOrigin.x - 0.13 - (1 - gather) * 0.25,
+          trophyOrigin.y - 0.19 + (1 - gather) * 0.24, trophyOrigin.z + 0.21);
+        trophy.rotation.set(-0.08 * celebration, (1 - gather) * 1.6 + celebration * 0.22, -0.07 * celebration);
+      }
+    }
+
     const burst = action === 'highfive'
       ? THREE.MathUtils.smoothstep(elapsed, 0.20, 0.32) * (1 - THREE.MathUtils.smoothstep(elapsed, 0.56, 1.05)) : 0;
     if (burst > 0.015) {
@@ -159,11 +218,14 @@ export function createCharacter() {
       arm.object.localToWorld(handOrigin);
       figure.worldToLocal(handOrigin);
     }
-    const origin = card.visible ? chest : handOrigin;
-    const sparkle = card.visible ? bless : burst;
+    const entranceSpark = award
+      ? THREE.MathUtils.smoothstep(awardAge, 1.20, 1.60) * (1 - THREE.MathUtils.smoothstep(awardAge, 1.95, 2.6)) : 0;
+    const awardSpark = Math.max(entranceSpark, celebration);
+    const origin = card.visible ? chest : burst > 0.015 ? handOrigin : trophyOrigin;
+    const sparkle = card.visible ? bless : Math.max(burst, awardSpark);
     sparks.forEach((spark, index) => {
       const angle = index / sparks.length * TAU + elapsed * 1.04;
-      const radius = card.visible ? 0.35 + 0.04 * Math.sin(elapsed * 4 + index) : 0.07 + Math.max(0, elapsed - 0.22) * 0.33;
+      const radius = card.visible ? 0.35 + 0.04 * Math.sin(elapsed * 4 + index) : awardSpark > 0.015 ? 0.28 + Math.sin(time * 4 + index) * 0.05 : 0.07 + Math.max(0, elapsed - 0.22) * 0.33;
       spark.visible = sparkle > 0.015;
       spark.position.set(origin.x + Math.cos(angle) * radius, origin.y + Math.sin(angle) * radius * 0.62, origin.z + 0.12);
       spark.rotation.set(elapsed * 2, elapsed + index, angle);
@@ -171,5 +233,5 @@ export function createCharacter() {
     });
   }
 
-  return { root, animate, ready };
+  return { root, animate, ready, loadAward };
 }

@@ -7,7 +7,7 @@
   <meta name="description" content="扫一扫广府阿掂徽章，和立体鳖仔仔挥手、跳舞、接祝福。">
   <title>鳖仔仔 · 广府阿掂 AR</title>
   <link rel="icon" href="./assets/target-reference.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="./style.css?v=play3">
+  <link rel="stylesheet" href="./style.css?v=award1">
 </head>
 <body data-mode="home" data-tracking="searching" data-state="loading">
   <header class="site-header">
@@ -24,14 +24,17 @@
     <section class="intro" aria-labelledby="title">
       <p class="eyebrow"><span aria-hidden="true"></span> 徽章 AR 体验</p>
       <h1 id="title">鳖仔仔<span class="title-sparkle" aria-hidden="true">✦</span></h1>
-      <p class="intro-text">扫一扫实物徽章，鳖仔仔就会从岭南山水里跳出来。点它挥手、跳舞、送祝福。</p>
+      <p class="intro-text">扫实物徽章，鳖仔仔从岭南山水里跳出来。扫海报中间的鳖仔仔，看它戴皇冠、举奖杯。</p>
       <div class="launch-actions">
-        <button type="button" id="start-ar" class="button button-primary" aria-describedby="target-instructions"><span class="scan-icon" aria-hidden="true"></span> 扫实物徽章</button>
+        <button type="button" id="start-ar" class="button button-primary" aria-describedby="target-instructions"><span class="scan-icon" aria-hidden="true"></span> 开始扫描</button>
         <button type="button" id="preview" class="button button-secondary"><span class="diamond-icon" aria-hidden="true"></span> 预览 3D</button>
       </div>
       <div class="target-hint">
-        <img src="./assets/target-reference.jpg" alt="广府阿掂徽章卡">
-        <div><strong>徽章识别图案</strong><span id="target-instructions">用手机后置摄像头对准徽章卡正面。</span></div>
+        <div class="target-samples">
+          <img src="./assets/target-reference.jpg" alt="广府阿掂徽章卡">
+          <img src="./assets/poster-reference.jpg" alt="海报中间戴皇冠、拿奖杯的鳖仔仔">
+        </div>
+        <div><strong>徽章卡 · 冠军海报</strong><span id="target-instructions">用后置摄像头对准任一图案。</span></div>
       </div>
       <noscript><p>请启用 JavaScript 后重新打开页面。</p></noscript>
     </section>
@@ -51,6 +54,7 @@
         <button type="button" data-action="dance"><span aria-hidden="true">♫</span>跳舞</button>
         <button type="button" data-action="bless"><span aria-hidden="true">✦</span>送祝福</button>
         <button type="button" data-action="highfive"><span aria-hidden="true">✋</span>击掌</button>
+        <button type="button" data-action="cheer" disabled><span aria-hidden="true">✦</span>举杯</button>
       </div>
     </section>
     <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -63,6 +67,6 @@
       <a class="button button-primary" id="photo-save">保存照片</a>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=play3" onerror="document.getElementById('status').textContent='扫描组件加载失败，请刷新页面，或从 Safari 重新打开。'"></script>
+  <script type="module" src="./main.js?v=award1" onerror="document.getElementById('status').textContent='扫描组件加载失败，请刷新页面，或从 Safari 重新打开。'"></script>
 </body>
 </html>

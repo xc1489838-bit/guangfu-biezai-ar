@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { createCharacter } from './character.js?v=play3';
+import { createCharacter } from './character.js?v=award1';
 
 const stage = document.querySelector('#stage');
 const startButton = document.querySelector('#start-ar');
@@ -8,6 +8,7 @@ const exitButton = document.querySelector('#exit-mode');
 const status = document.querySelector('#status');
 const blessing = document.querySelector('#blessing');
 const actionButtons = [...document.querySelectorAll('[data-action]')];
+const arLabel = document.querySelector('.scene-ar-label');
 const captureButton = document.querySelector('#capture-ar');
 const photoSheet = document.querySelector('#photo-sheet');
 const photoImage = document.querySelector('#photo-image');
@@ -19,11 +20,15 @@ const actions = {
   dance: { duration: 3.5, label: '鳖仔仔跳起舞了' },
   bless: { duration: 4.2, label: '鳖仔仔送来一份祝福' },
   highfive: { duration: 1.26, label: '好掂！击个掌' },
+  cheer: { duration: 2.15, label: '举杯庆祝，好掂！' },
 };
 const names = ['wave', 'dance', 'bless'];
 const blessings = ['顺顺利利，掂过碌蔗！', '日日开心，万事都掂！', '好事成双，福气满满！'];
-const targetURL = new URL('./assets/target.mind', import.meta.url);
+const targetURL = new URL('./assets/target.mind?v=award1', import.meta.url);
 const fallbackTargetURL = new URL('./assets/target.png', import.meta.url);
+const posterTargetURL = new URL('./assets/poster-target.jpg', import.meta.url);
+const posterIndex = 1;
+const scanTargetHint = '对准实物徽章或海报中间的鳖仔仔';
 
 let mode = 'home';
 let tracking = 'searching';
@@ -133,7 +138,8 @@ function setStatus(message, temporary = false) {
   status.textContent = message;
   if (temporary) {
     statusTimer = setTimeout(() => {
-      status.textContent = mode !== 'home' && (mode !== 'ar' || marker.visible) ? scanHint : '';
+      if (mode === 'ar') status.textContent = marker.visible ? (session?.targetIndex === posterIndex ? '点奖杯举杯庆祝' : scanHint) : scanTargetHint;
+      else status.textContent = mode === 'preview' ? scanHint : '';
     }, 3700);
   }
 }
@@ -143,8 +149,14 @@ function setTracking(value) {
   document.body.dataset.tracking = value;
   marker.visible = mode === 'ar' && value === 'found';
   if (mode === 'ar' && !marker.visible) clearGesture();
+  const poster = marker.visible && session?.targetIndex === posterIndex;
+  document.body.dataset.target = poster ? 'poster' : marker.visible ? 'badge' : '';
+  arLabel.textContent = poster ? '冠军登场' : marker.visible ? '徽章 AR' : '实物 AR';
   captureButton.disabled = !marker.visible;
-  for (const button of actionButtons) button.disabled = mode === 'ar' && !marker.visible;
+  for (const button of actionButtons) {
+    button.disabled = (mode === 'ar' && !marker.visible)
+      || (button.dataset.action === 'cheer' && !(poster && session.awardReady));
+  }
 }
 
 function resetAction() {
@@ -174,11 +186,13 @@ function updateMode(nextMode) {
 
 function animateAction(name, hand = 'armRight') {
   if (!actions[name] || mode === 'home' || (mode === 'ar' && tracking !== 'found')) return;
+  if (name === 'cheer' && !(session?.targetIndex === posterIndex && session.awardReady)) return;
+  if (name === 'highfive' && session?.targetIndex === posterIndex) hand = 'armRight';
   resetAction();
   currentAction = name;
   currentHand = hand;
   actionStart = seconds();
-  if (name !== 'highfive') nextAction = (names.indexOf(name) + 1) % names.length;
+  if (names.includes(name)) nextAction = (names.indexOf(name) + 1) % names.length;
   actionButtons.find(button => button.dataset.action === name)?.setAttribute('aria-pressed', 'true');
   setStatus(actions[name].label, true);
   if (name === 'bless') {
@@ -225,11 +239,14 @@ function render(now) {
   view.pitch = THREE.MathUtils.lerp(view.pitch, goal.pitch, ease);
   view.zoom = THREE.MathUtils.lerp(view.zoom, goal.zoom, ease);
   modelPlacement.rotation.set(view.pitch + (mode === 'ar' ? 0.025 : 0), view.yaw, 0, 'YXZ');
-  modelPlacement.scale.setScalar(view.zoom * (mode === 'ar' ? 0.49 : 1));
+  const poster = mode === 'ar' && session?.targetIndex === posterIndex;
+  modelPlacement.scale.setScalar(view.zoom * (poster ? 0.34 : mode === 'ar' ? 0.49 : 1));
   const time = (now - startedAt) / 1000;
   const elapsed = time - actionStart;
   if (currentAction !== 'idle' && elapsed >= actions[currentAction].duration) resetAction();
-  character.animate(motionPreference.matches && currentAction === 'idle' ? 0 : time, currentAction, elapsed, currentHand);
+  const awardAge = poster && session.awardAt !== undefined
+    ? (motionPreference.matches ? 2.7 : Math.max(0, time - session.awardAt)) : null;
+  character.animate(motionPreference.matches && currentAction === 'idle' ? 0 : time, currentAction, elapsed, currentHand, awardAge);
   if (mode === 'ar') {
     if (marker.visible) {
       marker.position.lerp(posePosition, 1 - Math.exp(-15 * dt));
@@ -281,12 +298,15 @@ function closeMode() {
 async function getTarget(Compiler, signal) {
   const response = await fetch(targetURL, { signal });
   if (response.ok && !response.headers.get('content-type')?.includes('text/html')) return response.arrayBuffer();
-  const image = new Image();
-  image.src = fallbackTargetURL.href;
-  await image.decode();
+  const images = await Promise.all([fallbackTargetURL, posterTargetURL].map(async url => {
+    const image = new Image();
+    image.src = url.href;
+    await image.decode();
+    return image;
+  }));
   ensureActive(signal);
   const compiler = new Compiler();
-  await compiler.compileImageTargets([image], progress => {
+  await compiler.compileImageTargets(images, progress => {
     if (!signal.aborted) setStatus('正在准备徽章识别 · ' + Math.round(progress) + '%');
   });
   ensureActive(signal);
@@ -320,7 +340,7 @@ function startVideo(video, signal) {
 }
 
 function cameraError(error, phase) {
-  if (error?.name === 'NotAllowedError') return '请在浏览器的网站设置里允许本页使用摄像头，然后再点「扫实物徽章」。';
+  if (error?.name === 'NotAllowedError') return '请在浏览器的网站设置里允许本页使用摄像头，然后再点「开始扫描」。';
   if (error?.name === 'TimeoutError') return '摄像头没有送出画面，请用 Safari 重新打开页面后再试。';
   if (phase === 'tracking') return '摄像头已打开，但识别启动失败。请刷新网页重试。';
   if (error?.name === 'NotFoundError') return '没有找到摄像头，可以先打开 3D 预览。';
@@ -361,12 +381,22 @@ async function startAR() {
     active.video.height = active.video.videoHeight;
 
     phase = 'tracking';
-    setStatus('正在准备徽章识别…');
+    setStatus('正在准备徽章和海报识别…');
     const { Controller, Compiler } = await import('./vendor/mindar-image.prod.js');
     abortIfStopped();
     const buffer = await getTarget(Compiler, signal);
     abortIfStopped();
-    const offset = new THREE.Matrix4();
+    let offsets;
+    character.loadAward().then(() => {
+      if (signal.aborted) return;
+      active.awardReady = true;
+      if (active.targetIndex === posterIndex) announceAward(active);
+    }).catch(error => {
+      if (signal.aborted) return;
+      active.awardFailed = true;
+      if (active.targetIndex === posterIndex) setStatus('皇冠和奖杯暂未加载，请重新打开扫描。');
+      console.error('Award props failed to load', error);
+    });
     active.controller = new Controller({
       inputWidth: active.video.videoWidth,
       inputHeight: active.video.videoHeight,
@@ -374,44 +404,62 @@ async function startAR() {
       warmupTolerance: 5,
       missTolerance: 8,
       onUpdate({ type, targetIndex, worldMatrix }) {
-        if (signal.aborted || type !== 'updateMatrix' || targetIndex !== 0) return;
+        if (signal.aborted || type !== 'updateMatrix' || !offsets?.[targetIndex]) return;
         if (!worldMatrix) {
-          if (tracking === 'found') {
+          if (active.targetIndex === targetIndex) {
+            active.targetIndex = undefined;
             resetAction();
             setTracking('searching');
-            setStatus('把徽章移回框内，鳖仔仔就会回来');
+            setStatus(scanTargetHint);
           }
           return;
         }
-        poseMatrix.fromArray(worldMatrix).multiply(offset).decompose(posePosition, poseRotation, poseScale);
+        poseMatrix.fromArray(worldMatrix).multiply(offsets[targetIndex]).decompose(posePosition, poseRotation, poseScale);
         poseRotation.normalize();
-        // Preserve the badge's uniform scale when the estimated transform has mild shear.
+        // Preserve uniform target scale when the estimated transform has mild shear.
         poseScale.setScalar((poseScale.x + poseScale.y + poseScale.z) / 3);
-        if (tracking !== 'found') {
+        if (active.targetIndex !== targetIndex || tracking !== 'found') {
+          if (tracking === 'found') {
+            resetAction();
+            clearGesture();
+          }
+          active.targetIndex = targetIndex;
           marker.position.copy(posePosition);
           marker.quaternion.copy(poseRotation);
           marker.scale.copy(poseScale);
           active.foundAt = seconds();
+          modelPlacement.position.set(targetIndex === posterIndex ? 0.065 : 0, -0.49, 0.17);
           setTracking('found');
-          setStatus(scanHint);
+          if (targetIndex === posterIndex) announceAward(active);
+          else setStatus(scanHint);
         }
       },
     });
     const { dimensions } = active.controller.addImageTargetsFromBuffer(buffer);
-    if (dimensions.length === 0) throw new Error('The target file contains no image.');
-    const [[width, height]] = dimensions;
-    offset.makeScale(width, width, width).setPosition(width / 2, height / 2, 0);
+    if (dimensions.length !== 2) throw new Error('The badge and poster targets are both required.');
+    offsets = dimensions.map(([width, height]) => new THREE.Matrix4().makeScale(width, width, width).setPosition(width / 2, height / 2, 0));
     active.projection = new THREE.Matrix4().fromArray(active.controller.getProjectionMatrix());
     resize();
     active.controller.dummyRun(active.video);
     active.controller.processVideo(active.video);
     document.body.dataset.state = 'ready';
-    setStatus('请将完整徽章放入取景框');
+    setStatus(scanTargetHint);
   } catch (error) {
     if (signal.aborted) return;
     console.error('AR initialization failed', error);
     closeMode();
     setStatus(cameraError(error, phase));
+  }
+}
+
+function announceAward(active) {
+  if (active.awardReady) {
+    const firstAppearance = active.awardAt === undefined;
+    if (firstAppearance) active.awardAt = seconds();
+    setTracking('found');
+    setStatus(firstAppearance ? '冠军鳖仔仔登场！' : '点奖杯举杯庆祝', firstAppearance);
+  } else {
+    setStatus(active.awardFailed ? '皇冠和奖杯暂未加载，请重新打开扫描。' : '正在准备皇冠和奖杯…');
   }
 }
 
@@ -425,11 +473,13 @@ function pickCharacter(event) {
   for (const hit of ray.intersectObject(character.root, true)) {
     let object = hit.object;
     let hand;
+    let trophy = false;
     while (object && object !== character.root && object.visible) {
       hand ||= object.userData.highFiveHand;
+      trophy ||= !!object.userData.awardTrophy;
       object = object.parent;
     }
-    if (object === character.root) return { hand };
+    if (object === character.root) return { hand, trophy };
   }
   return null;
 }
@@ -559,7 +609,8 @@ function finishPointer(event, cancelled = false) {
   const hit = tap && pickCharacter(event);
   if (!hit) return;
   if (mode === 'home') updateMode('preview');
-  if (hit.hand) animateAction('highfive', hit.hand);
+  if (hit.trophy) animateAction('cheer');
+  else if (hit.hand) animateAction('highfive', hit.hand);
   else animateAction(names[nextAction]);
 }
 
