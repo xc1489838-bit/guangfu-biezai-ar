@@ -142,7 +142,7 @@ export function createCharacter() {
     awardPromise = Promise.all([loader.loadAsync(crownURL.href), loader.loadAsync(trophyURL.href)])
       .then(([crownData, trophyData]) => {
         const crown = sizeProp(crownData.scene, 0.48, 'x');
-        const trophy = sizeProp(trophyData.scene, 0.53, 'y');
+        const trophy = sizeProp(trophyData.scene, 0.70, 'y');
         trophy.userData.awardTrophy = true;
         crown.visible = false;
         trophy.visible = false;
@@ -210,8 +210,8 @@ export function createCharacter() {
         trophyOrigin.copy(trophyGrip);
         rig.armLeft.object.localToWorld(trophyOrigin);
         figure.worldToLocal(trophyOrigin);
-        trophy.position.set(trophyOrigin.x - 0.205 - (1 - gather) * 0.19,
-          trophyOrigin.y - 0.31 + (1 - gather) * 0.22, trophyOrigin.z + 0.08);
+        trophy.position.set(trophyOrigin.x - 0.270 - (1 - gather) * 0.19,
+          trophyOrigin.y - 0.410 + (1 - gather) * 0.22, trophyOrigin.z + 0.105);
         trophy.rotation.set(-0.08 * celebration, (1 - gather) * 1.6 + celebration * 0.22, -0.07 * celebration);
       }
     }

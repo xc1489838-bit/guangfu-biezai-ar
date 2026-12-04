@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { createCharacter } from './character.js?v=award2';
+import { createCharacter } from './character.js?v=award3';
 
 const stage = document.querySelector('#stage');
 const startButton = document.querySelector('#start-ar');
@@ -432,7 +432,7 @@ async function startAR() {
           marker.quaternion.copy(poseRotation);
           marker.scale.copy(poseScale);
           active.foundAt = seconds();
-          modelPlacement.position.set(targetIndex === posterIndex ? 0.122 : 0, -0.49, 0.17);
+          modelPlacement.position.set(targetIndex === posterIndex ? 0.16 : 0, -0.49, 0.17);
           setTracking('found');
           if (targetIndex === posterIndex) announceAward(active);
           else setStatus(scanHint);
