@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { createCharacter } from './character.js?v=award1';
+import { createCharacter } from './character.js?v=award2';
 
 const stage = document.querySelector('#stage');
 const startButton = document.querySelector('#start-ar');
@@ -131,7 +131,9 @@ const portraitFrame = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ color: 0xc8aa74, toneMapped: false }),
 );
 portraitFrame.position.z = -0.006;
-portal.add(portraitFrame, portrait);
+const backdrop = new THREE.Group();
+backdrop.add(portraitFrame, portrait);
+portal.add(backdrop);
 
 function setStatus(message, temporary = false) {
   clearTimeout(statusTimer);
@@ -150,6 +152,8 @@ function setTracking(value) {
   marker.visible = mode === 'ar' && value === 'found';
   if (mode === 'ar' && !marker.visible) clearGesture();
   const poster = marker.visible && session?.targetIndex === posterIndex;
+  backdrop.position.z = poster ? -0.17 : 0;
+  backdrop.scale.setScalar(poster ? 0.96 : 1);
   document.body.dataset.target = poster ? 'poster' : marker.visible ? 'badge' : '';
   arLabel.textContent = poster ? '冠军登场' : marker.visible ? '徽章 AR' : '实物 AR';
   captureButton.disabled = !marker.visible;
@@ -240,7 +244,7 @@ function render(now) {
   view.zoom = THREE.MathUtils.lerp(view.zoom, goal.zoom, ease);
   modelPlacement.rotation.set(view.pitch + (mode === 'ar' ? 0.025 : 0), view.yaw, 0, 'YXZ');
   const poster = mode === 'ar' && session?.targetIndex === posterIndex;
-  modelPlacement.scale.setScalar(view.zoom * (poster ? 0.34 : mode === 'ar' ? 0.49 : 1));
+  modelPlacement.scale.setScalar(view.zoom * (poster ? 0.32 : mode === 'ar' ? 0.49 : 1));
   const time = (now - startedAt) / 1000;
   const elapsed = time - actionStart;
   if (currentAction !== 'idle' && elapsed >= actions[currentAction].duration) resetAction();
@@ -428,7 +432,7 @@ async function startAR() {
           marker.quaternion.copy(poseRotation);
           marker.scale.copy(poseScale);
           active.foundAt = seconds();
-          modelPlacement.position.set(targetIndex === posterIndex ? 0.065 : 0, -0.49, 0.17);
+          modelPlacement.position.set(targetIndex === posterIndex ? 0.122 : 0, -0.49, 0.17);
           setTracking('found');
           if (targetIndex === posterIndex) announceAward(active);
           else setStatus(scanHint);

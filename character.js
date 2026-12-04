@@ -99,6 +99,7 @@ export function createCharacter() {
   const { card, sparks } = makeBlessing(figure);
   const handOrigin = new THREE.Vector3();
   const trophyOrigin = new THREE.Vector3();
+  const trophyGrip = new THREE.Vector3();
   let awards;
   let awardPromise;
   const chest = new THREE.Vector3(0, 0.45, 0.50);
@@ -121,6 +122,11 @@ export function createCharacter() {
       part.tip = bounds.getCenter(new THREE.Vector3());
       part.tip.x = arm.position.x < 0 ? bounds.min.x : bounds.max.x;
     }
+    const leftArmBounds = rig.armLeft.object.geometry.boundingBox;
+    trophyGrip.copy(rig.armLeft.tip);
+    trophyGrip.x += 0.025;
+    trophyGrip.y = leftArmBounds.min.y + 0.033;
+    trophyGrip.z += 0.012;
     const mouth = scene.getObjectByName('mouth');
     if (mouth) {
       const mouthBounds = new THREE.Box3().setFromObject(mouth);
@@ -136,7 +142,7 @@ export function createCharacter() {
     awardPromise = Promise.all([loader.loadAsync(crownURL.href), loader.loadAsync(trophyURL.href)])
       .then(([crownData, trophyData]) => {
         const crown = sizeProp(crownData.scene, 0.48, 'x');
-        const trophy = sizeProp(trophyData.scene, 0.62, 'y');
+        const trophy = sizeProp(trophyData.scene, 0.53, 'y');
         trophy.userData.awardTrophy = true;
         crown.visible = false;
         trophy.visible = false;
@@ -162,7 +168,7 @@ export function createCharacter() {
     const award = !!awards && awardAge !== null;
     const celebration = award && action === 'cheer' ? pulse(elapsed, 2.1) : 0;
     const gather = award ? THREE.MathUtils.smoothstep(awardAge, 0.96, 1.70) : 0;
-    const lift = gather * (1.82 + celebration * 0.44);
+    const lift = gather * (1.30 + celebration * 0.38);
     const entranceHop = award && awardAge < 0.72 ? Math.sin(Math.PI * awardAge / 0.72) * 0.14 : 0;
     const beat = elapsed * TAU * 1.8;
     const sway = Math.sin(beat) * dance;
@@ -173,7 +179,7 @@ export function createCharacter() {
     figure.position.set(sway * 0.105, Math.max(0, breath) * 0.022 + bounce * 0.16 + highFive * 0.045 + entranceHop + celebration * 0.07, 0);
     figure.rotation.set(0.14 * bow - highFive * 0.10, breath * 0.045 + sway * 0.30, breath * 0.016 - sway * 0.14);
 
-    pose(rig.armLeft, THREE.MathUtils.lerp(bless * -0.91 - leftFive * 0.8, -0.48, gather),
+    pose(rig.armLeft, THREE.MathUtils.lerp(bless * -0.91 - leftFive * 0.8, -0.32, gather),
       THREE.MathUtils.lerp(bless * 0.19 + leftFive * 0.33, 0.12, gather),
       (-0.05 - breath * 0.07 - wave * 0.12 - dance * 0.53 + sway * 0.48 + bless * 0.82 - leftFive * 1.62) * (1 - gather) - lift);
     pose(rig.armRight, bless * -0.91 - rightFive * 0.8, bless * -0.19 - rightFive * 0.33,
@@ -199,13 +205,13 @@ export function createCharacter() {
       trophy.visible = award && awardAge > 0.88;
       if (award) {
         const settle = THREE.MathUtils.smoothstep(awardAge, 0.25, 0.96);
-        crown.position.set(-0.07, 1.655 + (1 - settle) * 0.56, 0.10);
-        crown.rotation.set(0.035, (1 - settle) * 1.9, (1 - settle) * 0.13);
-        trophyOrigin.copy(rig.armLeft.tip);
+        crown.position.set(0, 1.635 + (1 - settle) * 0.56, 0.225);
+        crown.rotation.set(0.14, (1 - settle) * 1.9, (1 - settle) * 0.13);
+        trophyOrigin.copy(trophyGrip);
         rig.armLeft.object.localToWorld(trophyOrigin);
         figure.worldToLocal(trophyOrigin);
-        trophy.position.set(trophyOrigin.x - 0.13 - (1 - gather) * 0.25,
-          trophyOrigin.y - 0.19 + (1 - gather) * 0.24, trophyOrigin.z + 0.21);
+        trophy.position.set(trophyOrigin.x - 0.205 - (1 - gather) * 0.19,
+          trophyOrigin.y - 0.31 + (1 - gather) * 0.22, trophyOrigin.z + 0.08);
         trophy.rotation.set(-0.08 * celebration, (1 - gather) * 1.6 + celebration * 0.22, -0.07 * celebration);
       }
     }
