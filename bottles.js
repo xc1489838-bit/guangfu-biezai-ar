@@ -111,7 +111,7 @@ export function createBottleScene() {
       if (startedAt === null) continue;
       const character = roles.includes(name);
       const elapsed = Math.max(0, now - startedAt);
-      if ((character && name !== 'drum' && elapsed >= duration) || (character && still && elapsed >= duration)) {
+      if (character && elapsed >= duration) {
         layer.startedAt = null;
         setFrame(0);
         continue;
