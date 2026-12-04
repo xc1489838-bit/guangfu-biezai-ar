@@ -168,7 +168,7 @@ export function createCharacter() {
     const award = !!awards && awardAge !== null;
     const celebration = award && action === 'cheer' ? pulse(elapsed, 2.1) : 0;
     const gather = award ? THREE.MathUtils.smoothstep(awardAge, 0.96, 1.70) : 0;
-    const lift = gather * (1.30 + celebration * 0.38);
+    const lift = gather * (1.68 + celebration * 0.22);
     const entranceHop = award && awardAge < 0.72 ? Math.sin(Math.PI * awardAge / 0.72) * 0.14 : 0;
     const beat = elapsed * TAU * 1.8;
     const sway = Math.sin(beat) * dance;
@@ -210,7 +210,7 @@ export function createCharacter() {
         trophyOrigin.copy(trophyGrip);
         rig.armLeft.object.localToWorld(trophyOrigin);
         figure.worldToLocal(trophyOrigin);
-        trophy.position.set(trophyOrigin.x - 0.270 - (1 - gather) * 0.19,
+        trophy.position.set(trophyOrigin.x - 0.245 - (1 - gather) * 0.19,
           trophyOrigin.y - 0.410 + (1 - gather) * 0.22, trophyOrigin.z + 0.105);
         trophy.rotation.set(-0.08 * celebration, (1 - gather) * 1.6 + celebration * 0.22, -0.07 * celebration);
       }

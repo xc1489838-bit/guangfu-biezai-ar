@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { createCharacter } from './character.js?v=award3';
+import { createCharacter } from './character.js?v=award4';
 
 const stage = document.querySelector('#stage');
 const startButton = document.querySelector('#start-ar');
