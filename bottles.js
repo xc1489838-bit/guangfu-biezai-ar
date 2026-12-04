@@ -10,7 +10,7 @@ const layerPlacement = [
   ...roles.map(name => [name, 0.028, 3]),
   ['foreground', 0.20, 4],
 ];
-const mediaURL = name => new URL('./assets/bottles-' + name + '?v=bottles4', import.meta.url);
+const mediaURL = name => new URL('./assets/bottles-' + name + '?v=bottles5', import.meta.url);
 
 export function createBottleScene() {
   const root = new THREE.Group();

@@ -27,12 +27,8 @@ button:focus-visible { outline: 3px solid #bb7a22; outline-offset: 4px; }
   padding: max(12px, env(safe-area-inset-top)) clamp(25px, 5.1vw, 73px) 12px;
 }
 .brand { display: flex; gap: 11px; align-items: center; }
-.brand-name { display: block; font-weight: 850; font-size: 20px; line-height: 1.18; letter-spacing: .08em; }
-.brand-english { display: block; margin-top: 4px; font: 600 9px/1 Georgia, serif; letter-spacing: .16em; color: var(--muted); }
-.brand-mark { position: relative; display: flex; align-items: flex-end; justify-content: center; width: 39px; height: 39px; background: var(--jade); border-radius: 12px; padding: 0 6px 9px; }
-.brand-mark i { width: 8px; height: 10px; border: solid #f4ebd4; border-width: 2px 2px 0; border-radius: 7px 7px 0 0; }
-.brand-mark i:nth-child(2) { height: 19px; }
-.brand-mark i:nth-child(3) { height: 13px; }
+.brand-mark { display: block; width: clamp(57px, 16vw, 70px); height: auto; }
+.brand-wordmark { display: block; width: clamp(112px, 32vw, 148px); height: auto; }
 
 .app-layout {
   position: relative;
