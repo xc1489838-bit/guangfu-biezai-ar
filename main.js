@@ -152,8 +152,7 @@ function setTracking(value) {
   marker.visible = mode === 'ar' && value === 'found';
   if (mode === 'ar' && !marker.visible) clearGesture();
   const poster = marker.visible && session?.targetIndex === posterIndex;
-  backdrop.position.z = poster ? -0.17 : 0;
-  backdrop.scale.setScalar(poster ? 0.96 : 1);
+  backdrop.visible = !poster;
   document.body.dataset.target = poster ? 'poster' : marker.visible ? 'badge' : '';
   arLabel.textContent = poster ? '冠军登场' : marker.visible ? '徽章 AR' : '实物 AR';
   captureButton.disabled = !marker.visible;
