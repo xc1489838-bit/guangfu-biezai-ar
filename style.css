@@ -268,3 +268,5 @@ body[data-mode="ar"][data-tracking="searching"] .scan-overlay {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+body[data-target="bottles"] #actions,
+body:not([data-target="bottles"]) .bottle-controls { display: none; }

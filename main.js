@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import { createCharacter } from './character.js?v=award4';
+import { createBottleScene } from './bottles.js?v=bottles1';
 
 const stage = document.querySelector('#stage');
 const startButton = document.querySelector('#start-ar');
@@ -24,11 +25,16 @@ const actions = {
 };
 const names = ['wave', 'dance', 'bless'];
 const blessings = ['顺顺利利，掂过碌蔗！', '日日开心，万事都掂！', '好事成双，福气满满！'];
-const targetURL = new URL('./assets/target.mind?v=award1', import.meta.url);
+const targetURL = new URL('./assets/target.mind?v=bottles1', import.meta.url);
 const fallbackTargetURL = new URL('./assets/target.png', import.meta.url);
 const posterTargetURL = new URL('./assets/poster-target.jpg', import.meta.url);
 const posterIndex = 1;
-const scanTargetHint = '对准实物徽章或海报中间的鳖仔仔';
+const bottleIndex = 2;
+const bottleTargetURL = new URL('./assets/bottle-target.jpg', import.meta.url);
+const bottleLabels = { drum: '敲鼓', rest: '伸懒腰', bless: '送祝福' };
+const bottleButtons = document.querySelectorAll('[data-bottle]');
+const bottleHint = '点瓶贴上的鳖仔仔，重播动作';
+const scanTargetHint = '对准徽章卡、冠军角色或三瓶海报';
 
 let mode = 'home';
 let tracking = 'searching';
@@ -80,7 +86,8 @@ lightScene(arScene);
 previewScene.add(modelPlacement);
 modelPlacement.add(character.root);
 arScene.add(marker);
-marker.add(portal);
+const bottleScene = createBottleScene();
+marker.add(portal, bottleScene.root);
 marker.visible = false;
 
 function makePlatform() {
@@ -152,10 +159,15 @@ function setTracking(value) {
   marker.visible = mode === 'ar' && value === 'found';
   if (mode === 'ar' && !marker.visible) clearGesture();
   const poster = marker.visible && session?.targetIndex === posterIndex;
+  const bottles = marker.visible && session?.targetIndex === bottleIndex;
+  portal.visible = !bottles;
   backdrop.visible = !poster;
-  document.body.dataset.target = poster ? 'poster' : marker.visible ? 'badge' : '';
-  arLabel.textContent = poster ? '冠军登场' : marker.visible ? '徽章 AR' : '实物 AR';
-  captureButton.disabled = !marker.visible;
+  if (!bottles) bottleScene.root.visible = false;
+  const bottleReady = bottles && bottleScene.root.visible;
+  for (const button of bottleButtons) button.disabled = !bottleReady;
+  document.body.dataset.target = bottles ? 'bottles' : poster ? 'poster' : marker.visible ? 'badge' : '';
+  arLabel.textContent = bottles ? '三瓶鳖仔仔' : poster ? '冠军登场' : marker.visible ? '徽章 AR' : '实物 AR';
+  captureButton.disabled = !marker.visible || (session?.targetIndex === bottleIndex && !bottleScene.root.visible);
   for (const button of actionButtons) {
     button.disabled = (mode === 'ar' && !marker.visible)
       || (button.dataset.action === 'cheer' && !(poster && session.awardReady));
@@ -258,6 +270,7 @@ function render(now) {
       const age = Math.max(0, time - session.foundAt);
       const lift = motionPreference.matches ? 1 : 1 - Math.pow(1 - Math.min(age / 0.42, 1), 3);
       portal.scale.setScalar(0.86 + 0.14 * lift);
+      bottleScene.animate(now, motionPreference.matches);
     }
     renderer.render(arScene, arCamera);
   } else {
@@ -301,7 +314,7 @@ function closeMode() {
 async function getTarget(Compiler, signal) {
   const response = await fetch(targetURL, { signal });
   if (response.ok && !response.headers.get('content-type')?.includes('text/html')) return response.arrayBuffer();
-  const images = await Promise.all([fallbackTargetURL, posterTargetURL].map(async url => {
+  const images = await Promise.all([fallbackTargetURL, posterTargetURL, bottleTargetURL].map(async url => {
     const image = new Image();
     image.src = url.href;
     await image.decode();
@@ -310,7 +323,7 @@ async function getTarget(Compiler, signal) {
   ensureActive(signal);
   const compiler = new Compiler();
   await compiler.compileImageTargets(images, progress => {
-    if (!signal.aborted) setStatus('正在准备徽章识别 · ' + Math.round(progress) + '%');
+    if (!signal.aborted) setStatus('正在准备图案识别 · ' + Math.round(progress) + '%');
   });
   ensureActive(signal);
   return compiler.exportData();
@@ -433,13 +446,14 @@ async function startAR() {
           active.foundAt = seconds();
           modelPlacement.position.set(targetIndex === posterIndex ? 0.16 : 0, -0.49, 0.17);
           setTracking('found');
-          if (targetIndex === posterIndex) announceAward(active);
+          if (targetIndex === bottleIndex) showBottles(active);
+          else if (targetIndex === posterIndex) announceAward(active);
           else setStatus(scanHint);
         }
       },
     });
     const { dimensions } = active.controller.addImageTargetsFromBuffer(buffer);
-    if (dimensions.length !== 2) throw new Error('The badge and poster targets are both required.');
+    if (dimensions.length !== 3) throw new Error('Three image targets are required.');
     offsets = dimensions.map(([width, height]) => new THREE.Matrix4().makeScale(width, width, width).setPosition(width / 2, height / 2, 0));
     active.projection = new THREE.Matrix4().fromArray(active.controller.getProjectionMatrix());
     resize();
@@ -455,6 +469,35 @@ async function startAR() {
   }
 }
 
+async function showBottles(active) {
+  setStatus('正在加载三瓶动画…');
+  try {
+    await bottleScene.load();
+    if (session !== active || active.targetIndex !== bottleIndex) return;
+    bottleScene.show(performance.now());
+    setTracking('found');
+    setStatus(bottleHint);
+  } catch (error) {
+    if (session !== active || active.targetIndex !== bottleIndex) return;
+    console.error('Bottle scene failed to load', error);
+    setStatus('三瓶动画未加载成功，请移开镜头再扫一次。');
+  }
+}
+
+function replayBottle(role) {
+  if (!role || session?.targetIndex !== bottleIndex) return;
+  if (bottleScene.restart(role, performance.now())) setStatus('重播' + bottleLabels[role]);
+}
+
+function aimRay(event) {
+  const bounds = stage.getBoundingClientRect();
+  cursor.set(
+    ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
+    -((event.clientY - bounds.top) / bounds.height) * 2 + 1,
+  );
+  ray.setFromCamera(cursor, mode === 'ar' ? arCamera : previewCamera);
+}
+
 function announceAward(active) {
   if (active.awardReady) {
     const firstAppearance = active.awardAt === undefined;
@@ -467,12 +510,7 @@ function announceAward(active) {
 }
 
 function pickCharacter(event) {
-  const bounds = stage.getBoundingClientRect();
-  cursor.set(
-    ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
-    -((event.clientY - bounds.top) / bounds.height) * 2 + 1,
-  );
-  ray.setFromCamera(cursor, mode === 'ar' ? arCamera : previewCamera);
+  aimRay(event);
   for (const hit of ray.intersectObject(character.root, true)) {
     let object = hit.object;
     let hand;
@@ -534,7 +572,7 @@ async function captureAR() {
     if (active === session) setStatus('合影暂未生成，点「合影」再试一次。', true);
     console.error('AR photo failed', error);
   } finally {
-    captureButton.disabled = !marker.visible;
+    captureButton.disabled = !marker.visible || (session?.targetIndex === bottleIndex && !bottleScene.root.visible);
   }
 }
 
@@ -550,8 +588,9 @@ previewButton.addEventListener('click', () => {
 });
 exitButton.addEventListener('click', closeMode);
 for (const button of actionButtons) button.addEventListener('click', () => animateAction(button.dataset.action));
+for (const button of bottleButtons) button.addEventListener('click', () => replayBottle(button.dataset.bottle));
 function canTransform() {
-  return mode === 'preview' || (mode === 'ar' && tracking === 'found');
+  return mode === 'preview' || (mode === 'ar' && tracking === 'found' && session?.targetIndex !== bottleIndex);
 }
 
 function clearGesture() {
@@ -577,7 +616,7 @@ function setZoom(value) {
 
 stage.addEventListener('pointerdown', event => {
   if (!renderer || event.button !== 0 || event.target.closest('button, a') || pointers.size >= 2) return;
-  if (mode === 'ar' && !canTransform()) return;
+  if (mode === 'ar' && tracking !== 'found') return;
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   stage.setPointerCapture(event.pointerId);
   startGesture(pointers.size > 1);
@@ -609,7 +648,13 @@ function finishPointer(event, cancelled = false) {
   }
   const tap = !cancelled && !gesture.moved;
   gesture = undefined;
-  const hit = tap && pickCharacter(event);
+  if (!tap) return;
+  if (session?.targetIndex === bottleIndex) {
+    aimRay(event);
+    replayBottle(bottleScene.pick(ray));
+    return;
+  }
+  const hit = pickCharacter(event);
   if (!hit) return;
   if (mode === 'home') updateMode('preview');
   if (hit.trophy) animateAction('cheer');
