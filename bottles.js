@@ -7,9 +7,11 @@ const mediaURL = name => new URL('./assets/bottles-' + name, import.meta.url);
 
 export function createBottleScene() {
   const root = new THREE.Group();
+  root.name = '三瓶海报';
   root.visible = false;
   const layers = new Map();
   let loading;
+  let bottleMask;
 
   function makeLayer(name, layout, image, depth, order) {
     const [left, top, width, height] = layout.rect;
@@ -40,7 +42,7 @@ export function createBottleScene() {
       new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }));
     mesh.position.set(left + width / 2 - 0.5, (targetCenterY - top - height / 2) * aspect, depth);
     mesh.renderOrder = order;
-    mesh.userData.bottleRole = name;
+
     root.add(mesh);
 
     const ends = [];
@@ -49,7 +51,7 @@ export function createBottleScene() {
       duration += delay;
       ends.push(duration);
     }
-    layers.set(name, { mesh, setFrame, ends, duration, startedAt: 0, origin: mesh.position.clone() });
+    layers.set(name, { mesh, setFrame, ends, duration, startedAt: null, origin: mesh.position.clone() });
   }
 
   function load() {
@@ -66,8 +68,17 @@ export function createBottleScene() {
       }));
       names.forEach((name, index) => {
         const order = name === 'hills' ? 0 : name === 'labels' ? 1 : name === 'foreground' ? 3 : 2;
-        const depth = [-0.002, 0, 0.002, 0.006][order];
+        const depth = [-0.21, 0.022, 0.028, 0.20][order];
         makeLayer(name, layout[name], images[index], depth, order);
+        if (name === 'labels') {
+          const image = images[index];
+          const canvas = document.createElement('canvas');
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(image, 0, 0);
+          bottleMask = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        }
       });
     })().catch(error => {
       loading = undefined;
@@ -86,15 +97,26 @@ export function createBottleScene() {
 
   function show(now) {
     root.visible = true;
-    for (const name of layers.keys()) restart(name, now);
+    for (const [name, layer] of layers) {
+      if (!layer.setFrame) continue;
+      layer.startedAt = roles.includes(name) ? null : now;
+      layer.setFrame(0);
+    }
   }
 
   function animate(now, still) {
     if (!root.visible) return;
-    for (const { setFrame, ends, duration, startedAt } of layers.values()) {
-      if (!setFrame) continue;
+    for (const [name, layer] of layers) {
+      const { setFrame, ends, duration, startedAt } = layer;
+      if (startedAt === null) continue;
+      const character = roles.includes(name);
       const elapsed = Math.max(0, now - startedAt);
-      const frame = still ? 0 : ends.findIndex(end => elapsed % duration < end);
+      if ((character && name !== 'drum' && elapsed >= duration) || (character && still && elapsed >= duration)) {
+        layer.startedAt = null;
+        setFrame(0);
+        continue;
+      }
+      const frame = still && !character ? 0 : ends.findIndex(end => elapsed % duration < end);
       setFrame(frame);
     }
     const hills = layers.get('hills');
@@ -107,8 +129,13 @@ export function createBottleScene() {
 
   function pick(ray) {
     if (!root.visible) return null;
-    const hit = ray.intersectObjects(roles.map(name => layers.get(name).mesh))[0];
-    return hit?.object.userData.bottleRole ?? null;
+    const hit = ray.intersectObject(layers.get('labels').mesh)[0];
+    if (!hit?.uv || !bottleMask) return null;
+    const { width, height, data } = bottleMask;
+    const x = Math.min(width - 1, Math.floor(hit.uv.x * width));
+    const y = Math.min(height - 1, Math.floor((1 - hit.uv.y) * height));
+    if (data[(y * width + x) * 4 + 3] < 160) return null;
+    return roles[hit.uv.x < 0.324 ? 0 : hit.uv.x < 0.651 ? 1 : 2];
   }
 
   return { root, load, show, animate, restart, pick };

@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import { createCharacter } from './character.js?v=award4';
-import { createBottleScene } from './bottles.js?v=bottles1';
+import { createBottleScene } from './bottles.js?v=bottles2';
 
 const stage = document.querySelector('#stage');
 const startButton = document.querySelector('#start-ar');
@@ -32,8 +32,7 @@ const posterIndex = 1;
 const bottleIndex = 2;
 const bottleTargetURL = new URL('./assets/bottle-target.jpg', import.meta.url);
 const bottleLabels = { drum: '敲鼓', rest: '伸懒腰', bless: '送祝福' };
-const bottleButtons = document.querySelectorAll('[data-bottle]');
-const bottleHint = '点瓶贴上的鳖仔仔，重播动作';
+const bottleHint = '点瓶子播放 · 单指转动 · 双指缩放';
 const scanTargetHint = '对准徽章卡、冠军角色或三瓶海报';
 
 let mode = 'home';
@@ -163,8 +162,6 @@ function setTracking(value) {
   portal.visible = !bottles;
   backdrop.visible = !poster;
   if (!bottles) bottleScene.root.visible = false;
-  const bottleReady = bottles && bottleScene.root.visible;
-  for (const button of bottleButtons) button.disabled = !bottleReady;
   document.body.dataset.target = bottles ? 'bottles' : poster ? 'poster' : marker.visible ? 'badge' : '';
   arLabel.textContent = bottles ? '三瓶鳖仔仔' : poster ? '冠军登场' : marker.visible ? '徽章 AR' : '实物 AR';
   captureButton.disabled = !marker.visible || (session?.targetIndex === bottleIndex && !bottleScene.root.visible);
@@ -270,7 +267,11 @@ function render(now) {
       const age = Math.max(0, time - session.foundAt);
       const lift = motionPreference.matches ? 1 : 1 - Math.pow(1 - Math.min(age / 0.42, 1), 3);
       portal.scale.setScalar(0.86 + 0.14 * lift);
-      bottleScene.animate(now, motionPreference.matches);
+      if (bottleScene.root.visible) {
+        bottleScene.root.scale.setScalar(view.zoom);
+        bottleScene.root.rotation.set(view.pitch, view.yaw + 0.14, 0, 'YXZ');
+        bottleScene.animate(now, motionPreference.matches);
+      }
     }
     renderer.render(arScene, arCamera);
   } else {
@@ -486,7 +487,7 @@ async function showBottles(active) {
 
 function replayBottle(role) {
   if (!role || session?.targetIndex !== bottleIndex) return;
-  if (bottleScene.restart(role, performance.now())) setStatus('重播' + bottleLabels[role]);
+  if (bottleScene.restart(role, performance.now())) setStatus(bottleLabels[role] + ' · ' + bottleHint);
 }
 
 function aimRay(event) {
@@ -588,9 +589,8 @@ previewButton.addEventListener('click', () => {
 });
 exitButton.addEventListener('click', closeMode);
 for (const button of actionButtons) button.addEventListener('click', () => animateAction(button.dataset.action));
-for (const button of bottleButtons) button.addEventListener('click', () => replayBottle(button.dataset.bottle));
 function canTransform() {
-  return mode === 'preview' || (mode === 'ar' && tracking === 'found' && session?.targetIndex !== bottleIndex);
+  return mode === 'preview' || (mode === 'ar' && tracking === 'found' && (session?.targetIndex !== bottleIndex || bottleScene.root.visible));
 }
 
 function clearGesture() {
@@ -634,7 +634,8 @@ stage.addEventListener('pointermove', event => {
   const dy = first.y - gesture.y;
   if (Math.hypot(dx, dy) > 7) gesture.moved = true;
   if (gesture.moved && canTransform()) {
-    goal.yaw = gesture.yaw + dx * 0.012;
+    const yaw = gesture.yaw + dx * 0.012;
+    goal.yaw = session?.targetIndex === bottleIndex ? THREE.MathUtils.clamp(yaw, -0.82, 0.54) : yaw;
     goal.pitch = THREE.MathUtils.clamp(gesture.pitch + dy * 0.009, -0.55, 0.55);
   }
 });

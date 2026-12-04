@@ -7,7 +7,7 @@
   <meta name="description" content="扫一扫广府阿掂徽章，和立体鳖仔仔挥手、跳舞、接祝福。">
   <title>鳖仔仔 · 广府阿掂 AR</title>
   <link rel="icon" href="./assets/target-reference.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="./style.css?v=bottles1">
+  <link rel="stylesheet" href="./style.css?v=bottles2">
 </head>
 <body data-mode="home" data-tracking="searching" data-state="loading">
   <header class="site-header">
@@ -57,11 +57,7 @@
         <button type="button" data-action="highfive"><span aria-hidden="true">✋</span>击掌</button>
         <button type="button" data-action="cheer" disabled><span aria-hidden="true">✦</span>举杯</button>
       </div>
-      <div class="gesture-bar bottle-controls" aria-label="重播瓶贴动画">
-        <button type="button" data-bottle="drum" disabled>敲鼓</button>
-        <button type="button" data-bottle="rest" disabled>伸懒腰</button>
-        <button type="button" data-bottle="bless" disabled>送祝福</button>
-      </div>
+
     </section>
     <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
   </main>
@@ -73,6 +69,6 @@
       <a class="button button-primary" id="photo-save">保存照片</a>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=bottles1" onerror="document.getElementById('status').textContent='扫描组件加载失败，请刷新页面，或从 Safari 重新打开。'"></script>
+  <script type="module" src="./main.js?v=bottles2" onerror="document.getElementById('status').textContent='扫描组件加载失败，请刷新页面，或从 Safari 重新打开。'"></script>
 </body>
 </html>
