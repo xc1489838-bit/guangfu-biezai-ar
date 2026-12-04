@@ -3,7 +3,14 @@ import * as THREE from './vendor/three.module.js';
 const aspect = 4961 / 3508;
 const targetCenterY = (0.29 + 0.70) / 2;
 const roles = ['drum', 'rest', 'bless'];
-const mediaURL = name => new URL('./assets/bottles-' + name, import.meta.url);
+const layerPlacement = [
+  ['hills', -0.21, 0],
+  ['title', -0.11, 1],
+  ['labels', 0.022, 2],
+  ...roles.map(name => [name, 0.028, 3]),
+  ['foreground', 0.20, 4],
+];
+const mediaURL = name => new URL('./assets/bottles-' + name + '?v=bottles4', import.meta.url);
 
 export function createBottleScene() {
   const root = new THREE.Group();
@@ -59,16 +66,13 @@ export function createBottleScene() {
       const response = await fetch(mediaURL('layout.json'));
       if (!response.ok) throw new Error('Bottle scene layout unavailable');
       const layout = await response.json();
-      const names = ['hills', 'labels', ...roles, 'foreground'];
-      const images = await Promise.all(names.map(async name => {
+      const images = await Promise.all(layerPlacement.map(async ([name]) => {
         const image = new Image();
         image.src = mediaURL(name + '.webp').href;
         await image.decode();
         return image;
       }));
-      names.forEach((name, index) => {
-        const order = name === 'hills' ? 0 : name === 'labels' ? 1 : name === 'foreground' ? 3 : 2;
-        const depth = [-0.21, 0.022, 0.028, 0.20][order];
+      layerPlacement.forEach(([name, depth, order], index) => {
         makeLayer(name, layout[name], images[index], depth, order);
         if (name === 'labels') {
           const image = images[index];
